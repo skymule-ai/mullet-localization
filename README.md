@@ -137,6 +137,12 @@ the driver at 15%.
   wobble by a few cm/s while it settles.
 - **Never restart `fast_lio` in flight.** Its world restarts at the new pose. The bridge does not signal
   resets yet (`reset_counter` stays 0), so PX4 would see a jump.
+- **The bridge stops on divergence.** EKF2 resets to vision data that keeps failing its gates, even with
+  GNSS fused, so the bridge checks every sample first (`guard.py`: speed over `max_speed` 10 m/s, a jump,
+  a stamp more than 1 s from now or going back, horizontal speed > 1.5 m/s off good GNSS for 1 s). On the
+  first failure it logs `estimator looks diverged (...)` and publishes nothing more: PX4 logs "vision data
+  stopped" and flies on GNSS. It stays stopped until restarted: `docker compose restart` with the drone
+  still. A clock jump under a running stack (the Orin syncing after boot) trips it too.
 - **CustomMsg.** `/uav_N/livox/lidar` is `livox_ros_driver2/msg/CustomMsg`: FAST-LIO needs its per-point times.
   Foxglove can't draw it; view `/uav_N/fast_lio/cloud_registered_body`. This image carries the message type
   (copied from the driver image), so `record` and `test-on-orin.sh` can read it.
@@ -214,9 +220,12 @@ velocity in the same frame and covariance-derived variances. Its extrinsic is pe
 for FAST-LIO (MID-360 IMU, measured by tape). It also applies the lever arm.
 The mullet-px4 profiles set the same PX4 parameters whichever estimator runs.
 
-The PX4 parameters for vision and the bridge mode (`PUBLISH_TO_PX4`) are set together by a profile in
-[mullet-px4](https://github.com/skymule-ai/mullet-px4) (`scripts/set-profile.py outdoor|outdoor-vio|indoor`).
-Change them there, not by hand. For reference:
+The PX4 parameters for vision and the bridge mode (`PUBLISH_TO_PX4`, `EV_POSE_FRAME`) are set together by a
+profile in [mullet-px4](https://github.com/skymule-ai/mullet-px4) (`scripts/set-profile.py outdoor|outdoor-vio|indoor`).
+Change them there, not by hand. `EV_POSE_FRAME` is `frd` (heading arbitrary; EKF2 learns the rotation to
+NED from GNSS and compass) except in `indoor`, which has neither: `ned` takes the estimator's start heading
+as north, the only way EKF2 aligns its heading on vision yaw and allows Position mode. Never `ned` with
+GNSS: EKF2 would treat the estimator's heading as true north. For reference:
 
 | Param | Value |
 | --- | --- |

@@ -152,6 +152,7 @@ services:
         case $$O in /*) echo "ODOMETRY_TOPIC=$$O: relative, e.g. fast_lio/odometry (it is under /$$D)" >&2; exit 1;; esac &&
         exec ros2 run mullet_localization px4_ev_bridge --ros-args -r __ns:=/$$D
         --params-file /config/${EV_BRIDGE_CONFIG:-ev_bridge.yaml} -p publish_to_px4:=${PUBLISH_TO_PX4:-false}
+        -p pose_frame:=${EV_POSE_FRAME:-frd}
         -p px4_topic:=/$$D/fmu/in/vehicle_visual_odometry -r localization/odometry:=$$O
 
   # Pre-recording check: clock, disk, UDP buffer, PX4 (alive, aligned, GPS), the estimators and the bridge.
