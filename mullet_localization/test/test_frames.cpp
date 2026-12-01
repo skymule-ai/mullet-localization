@@ -1,4 +1,4 @@
-// Ported from the Python package's test/test_frames.py (removed; see aa1da85), plus golden vectors
+// Ported from the Python package's test/test_frames.py (removed; see 942ce2f), plus golden vectors
 // from its frames.py.
 
 #include <algorithm>
