@@ -1,4 +1,4 @@
-// Ported from the Python package's test/test_guard.py (removed; see aa1da85).
+// Ported from the Python package's test/test_guard.py (removed; see 942ce2f).
 
 #include <limits>
 #include <string_view>
