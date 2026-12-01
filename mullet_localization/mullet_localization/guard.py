@@ -49,7 +49,7 @@ class DivergenceGuard:
             return 'non-finite pose or velocity'
         speed = math.sqrt(sum(x * x for x in v))
         if speed > self.max_speed:
-            return f'speed {speed:.1f} m/s > {self.max_speed}'
+            return f'speed {speed:.1f} m/s > {self.max_speed:g}'
         if abs(now - t) > self.max_lag:
             return f'sample stamp {now - t:+.2f} s from now (clock jump or stalled estimator)'
         if self._prev is not None:
@@ -74,5 +74,5 @@ class DivergenceGuard:
         if self._gps_bad_since is None:
             self._gps_bad_since = now
         if now - self._gps_bad_since >= self.gps_hold:
-            return f'horizontal speed {speed_h:.1f} m/s vs GNSS {g[1]:.1f} m/s for {self.gps_hold} s'
+            return f'horizontal speed {speed_h:.1f} m/s vs GNSS {g[1]:.1f} m/s for {self.gps_hold:g} s'
         return None
