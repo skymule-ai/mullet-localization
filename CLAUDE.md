@@ -23,8 +23,9 @@ image there plus, here, a compose service, a profile on `ev_bridge`, and its out
 - **`px4_ev_bridge` is the only `/fmu/in` writer here**, and only for
   `/uav_N/fmu/in/vehicle_visual_odometry` (`uav_N` = `DRONE_ID` in `/etc/mullet/drone.env`). It defaults to shadow mode (`publish_to_px4: false`,
   `/uav_N/localization/vehicle_odometry`). Do not change that default.
-- The frame math lives in `mullet_localization/frames.py` with no ROS imports, covered by
-  `test/test_frames.py`. Any change there needs a test that fails without it.
+- The frame math (`mullet_localization/src/frames.cpp`) and the divergence guard (`src/guard.cpp`) have
+  no ROS includes and are covered by `test/test_frames.cpp` and `test/test_guard.cpp` (gtest, Eigen
+  only). Any change there needs a test that fails without it.
 - Camera parameters use the type the driver declares (`depth_module.emitter_enabled: 0`, not `false`):
   a wrong type is dropped with only a WARN. After changing `config/realsense/d435i.yaml`, check the
   driver log (`scripts/test-on-orin.sh` prints rejected settings).
@@ -47,7 +48,8 @@ image there plus, here, a compose service, a profile on `ev_bridge`, and its out
 ## Build & test
 
 ```bash
-cd mullet_localization && python3 -m pytest test/   # frame math, needs numpy + pytest only
+colcon build --packages-select mullet_localization   # C++20, -Wall -Wextra -Wpedantic: keep it warning-free
+colcon test --packages-select mullet_localization && colcon test-result --verbose
 ```
 
 The image is arm64 (CUDA base). On an x86 laptop, build against an amd64 stand-in base

@@ -1,4 +1,5 @@
-// Port of mullet_localization/test/test_frames.py, plus golden vectors from frames.py.
+// Ported from the Python package's test/test_frames.py (removed; see aa1da85), plus golden vectors
+// from its frames.py.
 
 #include <algorithm>
 #include <cmath>
@@ -103,7 +104,7 @@ TEST(Frames, Variances)
 
 // Golden vectors: frames.py to_px4 on a tilted, yawed, moving and rotating body, with the
 // extrinsics in config/ev_bridge.yaml and config/ev_bridge_fast_lio.yaml (2026-11-30).
-// Every term of the conversion contributes, so this pins the C++ port to the Python one.
+// Every term of the conversion contributes, so this pins the bridge to the Python it replaced.
 struct Golden
 {
   const char * name;

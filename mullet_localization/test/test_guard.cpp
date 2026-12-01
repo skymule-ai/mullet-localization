@@ -1,4 +1,4 @@
-// Port of mullet_localization/test/test_guard.py.
+// Ported from the Python package's test/test_guard.py (removed; see aa1da85).
 
 #include <limits>
 #include <string_view>

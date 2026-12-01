@@ -138,7 +138,7 @@ the driver at 15%.
 - **Never restart `fast_lio` in flight.** Its world restarts at the new pose. The bridge does not signal
   resets yet (`reset_counter` stays 0), so PX4 would see a jump.
 - **The bridge stops on divergence.** EKF2 resets to vision data that keeps failing its gates, even with
-  GNSS fused, so the bridge checks every sample first (`guard.py`: speed over `max_speed` 10 m/s, a jump,
+  GNSS fused, so the bridge checks every sample first (`guard.cpp`: speed over `max_speed` 10 m/s, a jump,
   a stamp more than 1 s from now or going back, horizontal speed > 1.5 m/s off good GNSS for 1 s). On the
   first failure it logs `estimator looks diverged (...)` and publishes nothing more: PX4 logs "vision data
   stopped" and flies on GNSS. It stays stopped until restarted: `docker compose restart` with the drone
@@ -245,8 +245,10 @@ ATE/RPE), plus CPU/GPU load and resets.
 
 CI (`.github/workflows/build-and-push.yml`) builds `linux/arm64` and pushes
 `ghcr.io/skymule-ai/mullet-localization:{sha-<commit>,<branch>,<tag>}`. The image build runs
-`colcon test`; the frame-conversion tests alone:
+`colcon test` (gtest: the frame conversion and the divergence guard). The same in a Jazzy workspace with
+px4_msgs release/1.17, such as the amd64 stand-in base:
 
 ```bash
-cd mullet_localization && python3 -m pytest test/
+colcon build --packages-select mullet_localization
+colcon test --packages-select mullet_localization && colcon test-result --verbose
 ```

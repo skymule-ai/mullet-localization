@@ -2,22 +2,25 @@
 <?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
 <package format="3">
   <name>mullet_localization</name>
-  <version>0.2.0</version>
-  <description>The PX4 external-vision bridge for the Mullet localization backends.</description>
+  <version>0.3.0</version>
+  <description>The PX4 external-vision bridge for the Mullet localization backends, with its divergence guard.</description>
   <maintainer email="your_email@example.com">Skymule-AI</maintainer>
   <license>Apache 2.0</license>
 
-  <exec_depend>rclpy</exec_depend>
-  <exec_depend>nav_msgs</exec_depend>
-  <exec_depend>px4_msgs</exec_depend>
-  <exec_depend>python3-numpy</exec_depend>
-  <!-- The record service runs from this image. -->
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <depend>rclcpp</depend>
+  <depend>nav_msgs</depend>
+  <depend>px4_msgs</depend>
+  <depend>eigen</depend>
+  <!-- The record and preflight services run from this image (scripts/preflight.py: rclpy). -->
   <exec_depend>ros2bag</exec_depend>
   <exec_depend>rosbag2_storage_mcap</exec_depend>
+  <exec_depend>rclpy</exec_depend>
 
-  <test_depend>python3-pytest</test_depend>
+  <test_depend>ament_cmake_gtest</test_depend>
 
   <export>
-    <build_type>ament_python</build_type>
+    <build_type>ament_cmake</build_type>
   </export>
 </package>
