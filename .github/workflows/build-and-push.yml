@@ -2,21 +2,20 @@ name: Build and Push (ARM64)
 
 # Push only: a pull_request trigger built every PR commit a second time, without pushing.
 # The branch build already shows as the PR's check.
+# No paths filter: build-and-push is a required check on main, and a PR whose run was skipped by a
+# paths filter would wait for it forever. A push that changes nothing in the image is a full cache hit
+# and still gets its sha-<commit> tag.
 on:
   push:
-    branches:
-      - "**"
-    tags:
-      - "v*"
-    # Only what goes into the image (the Dockerfile copies mullet_localization/ only). Scripts, configs,
-    # compose.yaml and docs are mounted or read on the drone: no rebuild. Tag pushes always build (GitHub
-    # ignores paths for tags). A commit that skips the build gets no sha-<commit> image: pin
-    # LOCALIZATION_TAG to the last commit that changed the image.
-    paths:
-      - "mullet_localization/**"
-      - "Dockerfile"
-      - ".dockerignore"
-      - ".github/workflows/build-and-push.yml"
+    branches: ["**"]
+    tags: ["v*"]
+  workflow_dispatch:
+
+# A newer push to the same branch cancels the run still going for the older one. main and tags are
+# never cancelled: each of their runs publishes an image.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type == 'branch' && github.ref_name != 'main' }}
 
 jobs:
   build-and-push:
@@ -24,13 +23,16 @@ jobs:
     permissions:
       contents: read
       packages: write
+    env:
+      IMAGE: ghcr.io/skymule-ai/mullet-localization
 
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+      # The docker driver builds straight into the runner's Docker: no export from a separate builder.
+      - uses: docker/setup-buildx-action@v3
+        with:
+          driver: docker
 
       # Always: the build copies the Livox messages from the driver image in GHCR.
       - name: Log in to GHCR
@@ -44,20 +46,23 @@ jobs:
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/skymule-ai/mullet-localization
+          images: ${{ env.IMAGE }}
           tags: |
             type=ref,event=branch
             type=ref,event=tag
             type=sha,prefix=sha-
 
+      # The build also runs the unit tests (colcon test in the Dockerfile).
+      # Cache: the layer cache rides inside the published :main image (inline), so every branch
+      # reuses the apt and Livox layers and nothing extra is uploaded (a branch's GHA cache is not
+      # readable from main).
       - name: Build and push
         uses: docker/build-push-action@v6
         with:
           context: .
-          file: Dockerfile
           platforms: linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=registry,ref=${{ env.IMAGE }}:main
+          cache-to: type=inline
