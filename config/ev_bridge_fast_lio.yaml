@@ -9,9 +9,14 @@
     # The lever arm is applied here, so keep EKF2_EV_POS_X/Y/Z at 0.
     # mullet1 (2026-10-20): MID-360 on top, cable facing forward, so its +X points backward (yaw 180 deg
     # from base_link). O measured 3-4 cm ahead of and 16-17 cm above the CoM, centred left-right (tape,
-    # ~1 cm; O taken as the measured point). IMU = O + Rz(180) (0.011, 0.02329, -0.04412)
-    # = (0.024, -0.023, 0.121) m FLU from the CoM, so base_link in the IMU frame is
-    # Rz(180)^T (-0.024, 0.023, -0.121). The unit's ~1.6 deg tilt is left out (FAST-LIO's world is
-    # gravity-aligned; the bridge's lever arm changes by < 1 cm).
-    body_t_base: [0.024, -0.023, -0.121]
-    body_q_base: [0.0, 0.0, 0.0, 1.0]  # w, x, y, z: 180 deg about z (base forward = IMU -x)
+    # ~1 cm; O taken as the measured point): O = (0.035, 0, 0.165) m FLU from the CoM.
+    # Tilt (2026-11-27, gravity vs PX4 at rest): the unit is pitched 14.4 deg and rolled 2 deg relative
+    # to the Pixhawk. It is NOT optional: EKF2 learns the full 3-D rotation from the vision frame to its
+    # own (ev_q_error_filt) and applies it to vision position and velocity, so an untilted extrinsic
+    # turns ~25 % of horizontal motion into vertical (field/analysis/20261203_height_replay.md: EV
+    # attitude = PX4 attitude - 14 deg pitch in flight; with this value, 0 +/- 1 deg).
+    # body_q_base = Rz(180) * tilt^-1 = R, base_link axes in IMU axes. IMU = O + R^T (0.011, 0.02329,
+    # -0.04412) = (0.013, -0.022, 0.124) m FLU from the CoM; base_link in the IMU frame is
+    # -R O - (0.011, 0.02329, -0.04412).
+    body_t_base: [-0.018, -0.017, -0.124]
+    body_q_base: [-0.0039, 0.1250, -0.0182, 0.9920]  # w, x, y, z: 180 deg about z, then the mount's tilt
