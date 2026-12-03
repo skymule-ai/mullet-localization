@@ -15,8 +15,12 @@
     # own (ev_q_error_filt) and applies it to vision position and velocity, so an untilted extrinsic
     # turns ~25 % of horizontal motion into vertical (field/analysis/20261203_height_replay.md: EV
     # attitude = PX4 attitude - 14 deg pitch in flight; with this value, 0 +/- 1 deg).
+    # Roll (2026-12-03, on mullet1 at rest): with the 11-27 tilt, vision roll was 2.4-2.9 deg below PX4's
+    # over 3 FAST-LIO starts and stayed in roll after a 90 deg yaw, so it is fixed to the body:
+    # body_q_base = (the 11-27 value) * Rx(+2.7 deg), about base_link x. Left: ~1 deg per start, in a random
+    # direction, from FAST-LIO's own gravity alignment; no extrinsic can remove that.
     # body_q_base = Rz(180) * tilt^-1 = R, base_link axes in IMU axes. IMU = O + R^T (0.011, 0.02329,
-    # -0.04412) = (0.013, -0.022, 0.124) m FLU from the CoM; base_link in the IMU frame is
+    # -0.04412) = (0.013, -0.024, 0.125) m FLU from the CoM; base_link in the IMU frame is
     # -R O - (0.011, 0.02329, -0.04412).
-    body_t_base: [-0.018, -0.017, -0.124]
-    body_q_base: [-0.0039, 0.1250, -0.0182, 0.9920]  # w, x, y, z: 180 deg about z, then the mount's tilt
+    body_t_base: [-0.018, -0.025, -0.124]
+    body_q_base: [-0.0068, 0.1249, 0.0052, 0.9921]  # w, x, y, z: 180 deg about z, then the mount's tilt
