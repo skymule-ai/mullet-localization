@@ -72,7 +72,7 @@ a flight. Pulling the drone's images needs a GHCR login with `read:packages`.
 | `config/openvins/` | OpenVINS estimator and Kalibr cam-IMU calibration (848x480) |
 | `config/fast-lio/mid360.yaml` | FAST-LIO2: factory LiDAR-IMU extrinsic held fixed, no map publishing or PCD saving |
 | `config/ev_bridge.yaml` | pose of base_link in OpenVINS's body frame (the D435i IMU) |
-| `config/ev_bridge_fast_lio.yaml` | pose of base_link in FAST-LIO's body frame (the MID-360 IMU): MID-360 yawed 180° (cable forward), IMU 2.4 cm ahead of, 2.3 cm right of and 12.1 cm above the CoM (tape, 2026-10-20) |
+| `config/ev_bridge_fast_lio.yaml` | pose of base_link in FAST-LIO's body frame (the MID-360 IMU): MID-360 yawed 180° (cable forward) and tilted 14.4° pitch, 2° roll; IMU 1.3 cm ahead of, 2.2 cm right of and 12.4 cm above the CoM (tape 2026-10-20, tilt 2026-11-27) |
 
 The defaults in mullet-drivers and mullet-vio are examples. These files are what this drone flies
 with: change them here.
@@ -108,9 +108,13 @@ Be careful with this one: it silently ruins VIO.
 - **Extrinsic.** `config/ev_bridge_fast_lio.yaml` is the pose of base_link in the MID-360's IMU frame.
   The MID-360's +X points away from its cable connector (user manual, coordinate system), and its IMU sits
   at (11.0, 23.29, −44.12) mm from the point-cloud origin. On mullet1 the cable faces forward, so the unit
-  is yawed 180°; the file shows the arithmetic. Re-measure if the mount changes: position of the unit
-  relative to the CoM (tape, ~1 cm) and which way the cable faces. Its tilt doesn't matter: FAST-LIO's
-  world is gravity-aligned at start-up.
+  is yawed 180° and tilted (14.4° pitch, 2° roll); the file shows the arithmetic. Re-measure if the mount
+  changes: position of the unit relative to the CoM (tape, ~1 cm), which way the cable faces, and its tilt.
+  **The tilt matters:** EKF2 learns the full 3-D rotation from the vision frame to its own and applies it
+  to vision position and velocity, so a missing tilt turns horizontal motion into vertical (on 2026-11-28,
+  ~25 % of horizontal speed; up to 14 m of height error with vision height fused). Check after any change:
+  in flight or tilting the drone by hand, the roll and pitch of `/fmu/in/vehicle_visual_odometry` must match
+  PX4's `vehicle_attitude` within ~1°.
 
 ### Run and check
 
