@@ -10,6 +10,9 @@
 #   docker compose run -d --rm --name loc-record record   # detached (survives SSH drops);
 #   docker kill -s INT loc-record       # stops it and closes the bag
 # config/ is mounted: edit it, then `docker compose restart <service>`. Never during a flight.
+# The sensor drivers (and so the estimators) start only once the Orin's clock is NTP-synced: a clock step
+# under a running stack diverges FAST-LIO and trips the bridge (#26). In the field that means the laptop
+# on mullnet. Gated inside each command: at boot the Docker daemon restarts containers without depends_on.
 name: mullet-localization
 
 x-ros: &ros
@@ -42,12 +45,15 @@ services:
     volumes:
       - ./config/realsense:/config:ro
       - /dev/bus/usb:/dev/bus/usb
+      - /run/systemd:/run/host-systemd:ro  # timesyncd's synchronized flag
     # publish_tf false: the camera's internal static frames go nowhere else (OpenVINS has its own Kalibr
     # calibration), and the launch file can't move them off the fleet-wide /tf_static.
     command:
       - sh
       - -c
       - >-
+        [ -e /run/host-systemd/timesync/synchronized ] || echo "waiting for NTP sync (laptop on mullnet)" >&2;
+        until [ -e /run/host-systemd/timesync/synchronized ]; do sleep 2; done &&
         exec ros2 launch realsense2_camera rs_launch.py config_file:=/config/d435i.yaml
         camera_namespace:="$${DRONE_ID:?set DRONE_ID in /etc/mullet/drone.env}" camera_name:=d435i
         tf_prefix:="$$DRONE_ID/d435i" publish_tf:=false
@@ -62,10 +68,18 @@ services:
     runtime: nvidia
     volumes:
       - ./config/livox:/config:ro
+      - /run/systemd:/run/host-systemd:ro
+    # Then until the config's host IP is on an interface: NetworkManager sets it only once the link has
+    # carrier, and a driver started before that logs `bind failed` and never retries (2026-12-01).
     command:
       - sh
       - -c
       - >-
+        [ -e /run/host-systemd/timesync/synchronized ] || echo "waiting for NTP sync (laptop on mullnet)" >&2;
+        until [ -e /run/host-systemd/timesync/synchronized ]; do sleep 2; done &&
+        until python3 -c 'import json, socket; c = json.load(open("/config/MID360s_config.json"));
+        socket.socket(socket.AF_INET, socket.SOCK_DGRAM).bind((c["Mid360s"]["host_net_info"][0]["host_ip"], 0))'
+        2>/dev/null; do sleep 2; done &&
         D=$${DRONE_ID:?set DRONE_ID in /etc/mullet/drone.env} &&
         exec ros2 run livox_ros_driver2 livox_ros_driver2_node --ros-args
         -p xfer_format:=1 -p multi_topic:=0 -p data_src:=0 -p publish_freq:=10.0 -p output_data_type:=0
@@ -73,12 +87,15 @@ services:
         -r __ns:=/$$D -r /livox/lidar:=/$$D/livox/lidar -r /livox/imu:=/$$D/livox/imu
 
   # gPTP master on the LiDAR's interface. Without it the driver stamps each packet on arrival (late,
-  # jittered); with it, at measurement. Server only, no CAP_SYS_TIME: chrony owns the Orin clock.
+  # jittered); with it, at measurement. Server only, no CAP_SYS_TIME: systemd-timesyncd owns the Orin
+  # clock. Started after NTP sync too: early, it would sync the LiDAR to the old clock and step it later.
   livox-ptp:
     <<: *ros
     profiles: [livox, fast-lio]
     image: ghcr.io/skymule-ai/mullet-drivers-livox:${DRIVERS_TAG:?set DRIVERS_TAG in .env}
-    command: [sh, -c, 'exec ptp4l -i "$${LIVOX_IFACE:?set LIVOX_IFACE in /etc/mullet/drone.env}" -S -m -f /etc/linuxptp/livox-gptp.cfg']
+    volumes:
+      - /run/systemd:/run/host-systemd:ro
+    command: [sh, -c, 'until [ -e /run/host-systemd/timesync/synchronized ]; do sleep 2; done && exec ptp4l -i "$${LIVOX_IFACE:?set LIVOX_IFACE in /etc/mullet/drone.env}" -S -m -f /etc/linuxptp/livox-gptp.cfg']
 
   # ── Estimators (mullet-vio, mullet-lio) ──────────────────────────────────────
   # Both can run at once (COMPOSE_PROFILES=openvins,fast-lio) to compare them on the same flight;

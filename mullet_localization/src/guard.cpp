@@ -66,11 +66,22 @@ std::optional<std::string> DivergenceGuard::fault(
 bool DivergenceGuard::check(
   double now, double t_sample, const Eigen::Vector3d & p, const Eigen::Vector3d & v)
 {
+  if (!reason_ && !armed_ &&
+    (std::abs(now - t_sample) > limits_.max_lag || (previous_ && t_sample <= previous_->t)))
+  {
+    previous_.reset();
+    good_since_.reset();
+    return false;
+  }
   if (!reason_) {
     reason_ = fault(now, t_sample, p, v);
   }
   if (!reason_) {
     previous_ = AcceptedSample{t_sample, p};
+    if (!good_since_) {
+      good_since_ = t_sample;
+    }
+    armed_ = armed_ || t_sample - *good_since_ >= limits_.warmup;
   }
   return !reason_;
 }
