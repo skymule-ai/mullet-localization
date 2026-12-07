@@ -132,7 +132,12 @@ private:
 
     const bool tripped = guard_.reason().has_value();
     if (!guard_.check(now().seconds(), stamp_ns * 1e-9, px4.position, px4.velocity)) {
-      if (!tripped) {
+      if (!guard_.reason()) {  // warming up: a stamp off the clock, dropped
+        RCLCPP_WARN_THROTTLE(
+          get_logger(), *get_clock(), 5000,
+          "waiting for sample stamps within 1 s of now (NTP / gPTP sync): stamp %+.2f s from now",
+          now().seconds() - stamp_ns * 1e-9);  // same sign as the guard's reason
+      } else if (!tripped) {
         RCLCPP_ERROR(
           get_logger(), "estimator looks diverged (%s): no longer publishing; "
           "restart the estimator and this bridge with the drone still",

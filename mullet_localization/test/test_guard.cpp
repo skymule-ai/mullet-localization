@@ -72,16 +72,55 @@ TEST(Guard, PositionJumpWithPlausibleVelocityTrips)
 TEST(Guard, ClockJumpTrips)
 {
   DivergenceGuard g;
-  EXPECT_TRUE(g.check(100.025, 100.0, kStill, kStill));
-  EXPECT_FALSE(g.check(100.0 + 3600, 100.1, kStill, kStill));  // Orin clock synced under the stack
+  std::vector<Sample> still(12, {kStill, kStill});  // 1.1 s: past the warm-up
+  EXPECT_EQ(run(g, still), std::vector<bool>(12, true));
+  EXPECT_FALSE(g.warming_up());
+  EXPECT_FALSE(g.check(100.0 + 3600, 101.2, kStill, kStill));  // Orin clock synced under the stack
   EXPECT_TRUE(reasonHas(g, "clock")) << g.reason().value_or("(no reason)");
 }
 
 TEST(Guard, StampGoingBackTrips)
 {
-  DivergenceGuard g;
+  DivergenceGuard g({.warmup = 0.0});
   EXPECT_TRUE(g.check(100.025, 100.0, kStill, kStill));
   EXPECT_FALSE(g.check(100.035, 99.99, kStill, kStill));
+  EXPECT_TRUE(reasonHas(g, "back")) << g.reason().value_or("(no reason)");
+}
+
+TEST(Guard, StartUpClockOffsetIsDroppedNotLatched)
+{
+  // 2026-12-01: FAST-LIO's first samples, before the MID-360 synced to gPTP, stamped 2.6 s ahead.
+  DivergenceGuard g;
+  for (int i = 0; i < 5; ++i) {
+    const double t = 100.0 + i * 0.1;
+    EXPECT_FALSE(g.check(t - 2.6, t, kStill, kStill)) << "sample " << i;
+  }
+  EXPECT_FALSE(g.reason());
+  EXPECT_TRUE(g.warming_up());
+  // The LiDAR syncs: its stamps go back to the host clock, then pass and arm the guard.
+  std::vector<Sample> still(12, {kStill, kStill});
+  EXPECT_EQ(run(g, still, 0.1, 97.95), std::vector<bool>(12, true));
+  EXPECT_FALSE(g.warming_up());
+  EXPECT_FALSE(g.check(97.95 + 1.2 - 2.6, 97.95 + 1.2, kStill, kStill));
+  EXPECT_TRUE(reasonHas(g, "clock")) << g.reason().value_or("(no reason)");
+}
+
+TEST(Guard, BadStampRestartsTheWarmUp)
+{
+  DivergenceGuard g;
+  std::vector<Sample> still(6, {kStill, kStill});
+  EXPECT_EQ(run(g, still), std::vector<bool>(6, true));
+  EXPECT_FALSE(g.check(100.6 + 5.0, 100.6, kStill, kStill));  // dropped
+  EXPECT_EQ(run(g, still, 0.1, 105.7), std::vector<bool>(6, true));
+  EXPECT_TRUE(g.warming_up());  // 0.5 s since the bad stamp, not 1 s
+  EXPECT_FALSE(g.reason());
+}
+
+TEST(Guard, OtherFaultsLatchDuringWarmUp)
+{
+  DivergenceGuard g;
+  EXPECT_FALSE(g.check(100.025, 100.0, kStill, {12.0, 0.0, 0.0}));
+  EXPECT_TRUE(reasonHas(g, "speed")) << g.reason().value_or("(no reason)");
 }
 
 TEST(Guard, NonFiniteTrips)
@@ -155,11 +194,12 @@ TEST(Guard, FaultReasons)
   EXPECT_FALSE(speed.check(100.0, 100.0, kStill, {12.25, 0.0, 0.0}));
   EXPECT_EQ(speed.reason(), "speed 12.25 m/s > 10");
 
-  DivergenceGuard clock;
-  EXPECT_FALSE(clock.check(98.5, 100.0, kStill, kStill));
+  DivergenceGuard clock({.warmup = 0.0});
+  EXPECT_TRUE(clock.check(100.0, 100.0, kStill, kStill));
+  EXPECT_FALSE(clock.check(98.625, 100.125, kStill, kStill));
   EXPECT_EQ(clock.reason(), "sample stamp -1.50 s from now (clock jump or stalled estimator)");
 
-  DivergenceGuard backwards;
+  DivergenceGuard backwards({.warmup = 0.0});
   EXPECT_TRUE(backwards.check(100.0, 100.0, kStill, kStill));
   EXPECT_FALSE(backwards.check(100.0, 99.875, kStill, kStill));
   EXPECT_EQ(backwards.reason(), "sample stamp went back 0.125 s");

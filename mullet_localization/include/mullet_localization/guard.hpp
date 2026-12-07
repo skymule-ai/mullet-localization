@@ -27,6 +27,10 @@ struct GuardLimits
   double gps_hold = 1.0;       // s: the GNSS difference must last this long before it trips
   double step_margin = 0.5;    // m: allowed position step beyond max_speed * dt
   double gps_max_lag = 0.5;    // s: maximum allowed age of GNSS data
+  // s of good stamps before a clock fault latches. Until then a stamp off now or going back is dropped:
+  // at start-up the clocks are still settling (the MID-360's first samples before its gPTP sync were
+  // +2.6 s off, 2026-12-01). Other faults latch from the first sample.
+  double warmup = 1.0;
 };
 
 struct AcceptedSample
@@ -57,9 +61,14 @@ public:
   // Why it tripped: set on the first failure, never cleared.
   const std::optional<std::string> & reason() const {return reason_;}
 
+  // Still dropping samples with bad stamps instead of latching (see GuardLimits::warmup).
+  bool warming_up() const {return !armed_;}
+
 private:
   GuardLimits limits_;
   std::optional<std::string> reason_;
+  bool armed_ = false;
+  std::optional<double> good_since_;  // stamp of the first sample of the current good run
   std::optional<AcceptedSample> previous_;
   std::optional<GnssFix> gnss_;
   std::optional<double> gps_bad_since_;

@@ -146,12 +146,18 @@ the driver at 15%.
   a stamp more than 1 s from now or going back, horizontal speed > 1.5 m/s off good GNSS for 1 s). On the
   first failure it logs `estimator looks diverged (...)` and publishes nothing more: PX4 logs "vision data
   stopped" and flies on GNSS. It stays stopped until restarted: `docker compose restart` with the drone
-  still. A clock jump under a running stack (the Orin syncing after boot) trips it too.
+  still. A clock jump under a running stack trips it too. In its first second of good stamps it only drops a
+  sample stamped off the clock (`waiting for sample stamps within 1 s of now`), so the MID-360's
+  stamps from before its gPTP sync don't latch it.
 - **CustomMsg.** `/uav_N/livox/lidar` is `livox_ros_driver2/msg/CustomMsg`: FAST-LIO needs its per-point times.
   Foxglove can't draw it; view `/uav_N/fast_lio/cloud_registered_body`. This image carries the message type
   (copied from the driver image), so `record` and `test-on-orin.sh` can read it.
 - **Time.** `livox-ptp` is the gPTP master on `LIVOX_IFACE` (the MID-360 doesn't sync to plain PTP over
   UDP). Without it the driver stamps each packet on arrival: ROS time, but a few ms late and jittered.
+- **Start-up waits for time.** `livox`, `livox-ptp` and `realsense` wait until the Orin's clock is NTP-synced
+  (the laptop on mullnet: `docker compose logs livox` says `waiting for NTP sync`). `livox` also waits for its
+  host IP (192.168.1.50 on `LIVOX_IFACE`), which NetworkManager sets only once the link has carrier. The
+  estimators get nothing before then, so no clock step reaches them (#26).
 - **Warnings.** A few `No point` / `No IMU sample in this scan, skip it` at start-up are harmless. If they
   are steady, FAST-LIO is falling behind: check `docker stats`. A stream of `No Effective Points!` means
   it has lost the map (diverged, typically after a start while moving: position km away): `docker compose
